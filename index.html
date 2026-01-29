@@ -1,0 +1,798 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DACH Talent Intelligence Radar 2026</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- Chosen Palette: Warm Neutrals -->
+    <!-- Primary Background: #F5F5F0 (Isabelline/Warm Grey) -->
+    <!-- Surface: #FFFFFF (White) -->
+    <!-- Text Main: #1F2937 (Gray 800) -->
+    <!-- Accents: #D97706 (Amber 600 - Strategic Highlights), #14B8A6 (Teal 500 - Data/Positive), #EF4444 (Red 500 - High Cost/Risk) -->
+    
+    <!-- Application Structure Plan: 
+         1. Dashboard Layout: A single-view approach with a top navigation bar to switch between analytical lenses.
+         2. Section 1: Strategic Executive Summary - High-level takeaways to orient the user.
+         3. Section 2: The Hub Heatmap - The core interactive element. A matrix allowing direct comparison of locations. Interaction: Click row -> Show Details Side Panel.
+         4. Section 3: Cost-Benefit Analysis - Visualization of salary arbitrage. Interaction: Toggle between Junior/Mid/Senior roles.
+         5. Section 4: Competitor Intel - Grid layout of cards showing who is hiring and how.
+         6. Section 5: Hidden Gems & Strategy - Forward-looking recommendations.
+         This structure moves from Macro (Summary) to Micro (Hubs/Costs) to Strategic (Competitors/Future).
+    -->
+
+    <!-- Visualization & Content Choices:
+         1. Comparison of Hubs -> Goal: Inform & Compare -> Method: Interactive HTML Grid + Sidebar Detail -> Interaction: Row Click -> Justification: Allows quick scanning of high-level metrics while preserving space for deep dives.
+         2. Salary Benchmarks -> Goal: Compare -> Method: Chart.js Bar Chart -> Interaction: Filter by Seniority -> Justification: Visualizes the cost gap immediately.
+         3. Talent Split -> Goal: Inform -> Method: Chart.js Doughnut (in details panel) -> Interaction: Static (per country) -> Justification: Shows native vs non-native composition.
+         4. NO SVG/Mermaid confirmation: All icons are unicode or CSS shapes. All charts are Canvas (Chart.js).
+    -->
+
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #F5F5F0;
+            color: #1F2937;
+        }
+        
+        /* Custom Chart Container Styling as per requirements */
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 800px; /* Max width to prevent stretching */
+            margin-left: auto;
+            margin-right: auto;
+            height: 350px; /* Base height */
+            max-height: 400px;
+        }
+
+        /* Detail Panel Transition */
+        #detail-panel {
+            transition: all 0.3s ease-in-out;
+        }
+
+        .tab-active {
+            border-bottom: 2px solid #D97706;
+            color: #D97706;
+            font-weight: 600;
+        }
+
+        .tab-inactive {
+            color: #6B7280;
+            border-bottom: 2px solid transparent;
+        }
+        
+        .tab-inactive:hover {
+            color: #374151;
+        }
+
+        /* Custom Scrollbar for panels */
+        .custom-scroll::-webkit-scrollbar {
+            width: 6px;
+        }
+        .custom-scroll::-webkit-scrollbar-track {
+            background: #f1f1f1; 
+        }
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background: #d1d5db; 
+            border-radius: 4px;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb:hover {
+            background: #9ca3af; 
+        }
+
+        .heatmap-row:hover {
+            background-color: #FFF7ED; /* Light orange hover */
+            cursor: pointer;
+            transform: translateX(4px);
+            transition: transform 0.2s;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Header -->
+    <header class="bg-white shadow-sm sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16 items-center">
+                <div class="flex items-center">
+                    <span class="text-2xl mr-2">🎯</span>
+                    <div>
+                        <h1 class="text-xl font-bold text-gray-900 tracking-tight">DACH Talent Radar 2026</h1>
+                        <p class="text-xs text-gray-500 uppercase tracking-wider">Strategic Intelligence Report</p>
+                    </div>
+                </div>
+                <div class="hidden md:flex space-x-8">
+                    <button onclick="switchTab('dashboard')" id="tab-dashboard" class="tab-active px-3 py-2 text-sm">Dashboard & Heatmap</button>
+                    <button onclick="switchTab('compensation')" id="tab-compensation" class="tab-inactive px-3 py-2 text-sm">Cost Analysis</button>
+                    <button onclick="switchTab('competitors')" id="tab-competitors" class="tab-inactive px-3 py-2 text-sm">Competitor Intel</button>
+                    <button onclick="switchTab('strategy')" id="tab-strategy" class="tab-inactive px-3 py-2 text-sm">Future Strategy</button>
+                </div>
+                <!-- Mobile Menu Button Placeholder (simplified) -->
+                <div class="md:hidden">
+                    <button onclick="toggleMobileMenu()" class="text-gray-500 hover:text-gray-900">☰</button>
+                </div>
+            </div>
+            <!-- Mobile Menu -->
+            <div id="mobile-menu" class="hidden md:hidden pb-4 border-t border-gray-100">
+                 <button onclick="switchTab('dashboard')" class="block w-full text-left px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">Dashboard</button>
+                 <button onclick="switchTab('compensation')" class="block w-full text-left px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">Cost Analysis</button>
+                 <button onclick="switchTab('competitors')" class="block w-full text-left px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">Competitor Intel</button>
+                 <button onclick="switchTab('strategy')" class="block w-full text-left px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">Strategy</button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Area -->
+    <main class="flex-grow max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full">
+
+        <!-- VIEW 1: DASHBOARD & HEATMAP -->
+        <div id="view-dashboard" class="space-y-8 animate-fade-in">
+            
+            <!-- Executive Summary -->
+            <div class="bg-white rounded-lg shadow-sm p-6 border-l-4 border-amber-500">
+                <h2 class="text-lg font-semibold text-gray-900 mb-2">Executive Summary: The 2026 Outlook</h2>
+                <p class="text-gray-600 mb-4 leading-relaxed">
+                    The demand for German-speaking talent (B2-C2) across European Tier 2 hubs remains robust despite AI integration. 
+                    <strong class="text-gray-800">Poland</strong> and <strong class="text-gray-800">Portugal</strong> dominate as established hubs, but saturation is driving wage inflation. 
+                    The strategic opportunity lies in <strong class="text-gray-800">Greece</strong> for scale and <strong class="text-gray-800">Romania</strong> for technical-german hybrid roles.
+                    Companies are shifting from "pure support" to "tech-enabled resolution," requiring higher cognitive skills alongside language fluency.
+                </p>
+                <div class="flex flex-wrap gap-4 mt-2">
+                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">Avg Cost Saving vs DE: 40-55%</span>
+                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">Key Trend: Native Retention</span>
+                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-purple-100 text-purple-800">AI Impact: Tier 1 Support Automation</span>
+                </div>
+            </div>
+
+            <!-- Heatmap Section -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                <!-- Interactive Table (Left 2/3) -->
+                <div class="lg:col-span-2">
+                    <div class="bg-white rounded-lg shadow-sm overflow-hidden">
+                        <div class="px-6 py-4 border-b border-gray-100 flex justify-between items-center">
+                            <h3 class="text-lg font-medium text-gray-900">Talent Heatmap: Top 5 European Hubs</h3>
+                            <span class="text-xs text-gray-400">Click a row to analyze</span>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="min-w-full divide-y divide-gray-200">
+                                <thead class="bg-gray-50">
+                                    <tr>
+                                        <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Location</th>
+                                        <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Talent Supply</th>
+                                        <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Cost Efficiency</th>
+                                        <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Competition</th>
+                                        <th scope="col" class="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Risk Score</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="bg-white divide-y divide-gray-200" id="heatmap-body">
+                                    <!-- Rows generated by JS -->
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="bg-gray-50 px-6 py-3 text-xs text-gray-500">
+                            *Risk Score: Composite of Saturation, Wage Inflation, and Attrition.
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Detail Panel (Right 1/3) -->
+                <div class="lg:col-span-1">
+                    <div id="detail-card" class="bg-white rounded-lg shadow-sm h-full border border-gray-200 flex flex-col">
+                        <!-- Default State -->
+                        <div id="detail-default" class="p-8 flex flex-col items-center justify-center h-full text-center text-gray-400">
+                            <div class="text-4xl mb-4">👆</div>
+                            <p class="text-sm">Select a location from the Heatmap to view deep-dive intelligence.</p>
+                        </div>
+                        
+                        <!-- Active State -->
+                        <div id="detail-content" class="hidden flex flex-col h-full">
+                            <div class="p-5 border-b border-gray-100 bg-gray-50 rounded-t-lg">
+                                <div class="flex justify-between items-start">
+                                    <div>
+                                        <h3 id="detail-title" class="text-xl font-bold text-gray-900">Poland</h3>
+                                        <span id="detail-subtitle" class="text-xs text-gray-500 font-medium">Warsaw, Krakow, Wroclaw</span>
+                                    </div>
+                                    <span id="detail-flag" class="text-3xl">🇵🇱</span>
+                                </div>
+                            </div>
+                            
+                            <div class="p-5 flex-grow custom-scroll overflow-y-auto">
+                                <!-- Stats Grid -->
+                                <div class="grid grid-cols-2 gap-4 mb-6">
+                                    <div class="bg-blue-50 p-3 rounded-lg text-center">
+                                        <span class="block text-xs text-blue-600 font-semibold uppercase">German Speakers</span>
+                                        <span id="detail-pop" class="block text-lg font-bold text-gray-800">~280k</span>
+                                    </div>
+                                    <div class="bg-green-50 p-3 rounded-lg text-center">
+                                        <span class="block text-xs text-green-600 font-semibold uppercase">Avg Junior Salary</span>
+                                        <span id="detail-salary" class="block text-lg font-bold text-gray-800">€24k</span>
+                                    </div>
+                                </div>
+
+                                <!-- Chart Container -->
+                                <div class="mb-6">
+                                    <h4 class="text-xs font-semibold text-gray-500 uppercase mb-2">Native vs Non-Native Split</h4>
+                                    <div class="relative h-32 w-full">
+                                        <canvas id="detailChart"></canvas>
+                                    </div>
+                                </div>
+
+                                <!-- Key Insights -->
+                                <div class="space-y-3">
+                                    <h4 class="text-xs font-semibold text-gray-500 uppercase">Strategic Insight</h4>
+                                    <p id="detail-insight" class="text-sm text-gray-600 leading-snug">
+                                        High volume but highly saturated. Best for technical German roles where University output matches demand.
+                                    </p>
+                                    
+                                    <h4 class="text-xs font-semibold text-gray-500 uppercase mt-4">Top Hiring Industries</h4>
+                                    <div id="detail-industries" class="flex flex-wrap gap-2">
+                                        <!-- Tags injected via JS -->
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- VIEW 2: COST ANALYSIS -->
+        <div id="view-compensation" class="hidden space-y-8 animate-fade-in">
+            <!-- Intro -->
+            <div class="max-w-3xl">
+                <h2 class="text-2xl font-bold text-gray-900">Compensation Benchmarks 2025/2026</h2>
+                <p class="mt-2 text-gray-600">
+                    Comparative analysis of Gross Annual Salary (EUR) for German-speaking support roles. 
+                    The data highlights the significant labor arbitrage opportunity in Tier 2 hubs compared to domestic German hubs (Berlin/Munich).
+                    Note: "Total Cost of Ownership" (TCO) generally adds ~25-30% for social contributions/overhead.
+                </p>
+            </div>
+
+            <!-- Controls -->
+            <div class="flex items-center space-x-4 bg-white p-4 rounded-lg shadow-sm w-fit">
+                <span class="text-sm font-medium text-gray-700">Select Seniority:</span>
+                <select id="salary-role-select" onchange="updateSalaryChart()" class="block w-48 pl-3 pr-10 py-2 text-base border-gray-300 focus:outline-none focus:ring-amber-500 focus:border-amber-500 sm:text-sm rounded-md border bg-gray-50">
+                    <option value="junior">Junior Support (0-2 yrs)</option>
+                    <option value="mid">Mid/Team Lead (3-5 yrs)</option>
+                    <option value="senior">Ops Manager / Specialist</option>
+                </select>
+            </div>
+
+            <!-- Chart -->
+            <div class="bg-white rounded-lg shadow-sm p-6">
+                <h3 class="text-lg font-medium text-gray-900 mb-4" id="salary-chart-title">Junior Support: Salary Comparison (Gross EUR/Year)</h3>
+                <div class="chart-container w-full">
+                    <canvas id="salaryChart"></canvas>
+                </div>
+                <div class="mt-4 text-xs text-gray-400 text-center">
+                    Source: Aggregated Market Data, Glassdoor, Payscale, & Local Recruitment Reports (Proj. 2026).
+                </div>
+            </div>
+
+            <!-- Analysis Grid -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div class="bg-white p-5 rounded-lg border-t-4 border-green-500 shadow-sm">
+                    <h4 class="font-bold text-gray-800">High Efficiency</h4>
+                    <p class="text-sm text-gray-600 mt-2">
+                        <strong class="text-green-600">Greece & Romania</strong> offer the best cost-to-quality ratio. 
+                        Salaries are ~50-60% lower than Germany while maintaining high German proficiency through heritage speakers and university programs.
+                    </p>
+                </div>
+                <div class="bg-white p-5 rounded-lg border-t-4 border-yellow-500 shadow-sm">
+                    <h4 class="font-bold text-gray-800">Balanced Value</h4>
+                    <p class="text-sm text-gray-600 mt-2">
+                        <strong class="text-yellow-600">Portugal & Poland</strong> have seen wage inflation (~10-15% YoY). 
+                        While still ~40% cheaper than DACH, the gap is closing. Value here is now driven by <em>scalability</em> and <em>tech skills</em> rather than pure cost.
+                    </p>
+                </div>
+                <div class="bg-white p-5 rounded-lg border-t-4 border-gray-500 shadow-sm">
+                    <h4 class="font-bold text-gray-800">Near-Shore Premium</h4>
+                    <p class="text-sm text-gray-600 mt-2">
+                        <strong class="text-gray-600">Czech Republic</strong> is approaching "Near-Shoring" pricing. 
+                        Competition from local tech giants means German speakers command a premium, often only 25-30% less than Berlin.
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <!-- VIEW 3: COMPETITOR INTEL -->
+        <div id="view-competitors" class="hidden space-y-8 animate-fade-in">
+            <div class="flex justify-between items-end">
+                <div>
+                    <h2 class="text-2xl font-bold text-gray-900">Competitor Intelligence</h2>
+                    <p class="mt-2 text-gray-600">Major players aggressively harvesting German talent in these regions.</p>
+                </div>
+                <!-- Filter buttons -->
+                 <div class="inline-flex rounded-md shadow-sm" role="group">
+                    <button type="button" onclick="filterCompetitors('all')" class="px-4 py-2 text-sm font-medium text-gray-900 bg-white border border-gray-200 rounded-l-lg hover:bg-gray-100 focus:z-10 focus:ring-2 focus:ring-amber-500 focus:text-amber-700">All</button>
+                    <button type="button" onclick="filterCompetitors('bpo')" class="px-4 py-2 text-sm font-medium text-gray-900 bg-white border-t border-b border-gray-200 hover:bg-gray-100 focus:z-10 focus:ring-2 focus:ring-amber-500 focus:text-amber-700">BPO</button>
+                    <button type="button" onclick="filterCompetitors('tech')" class="px-4 py-2 text-sm font-medium text-gray-900 bg-white border border-gray-200 rounded-r-lg hover:bg-gray-100 focus:z-10 focus:ring-2 focus:ring-amber-500 focus:text-amber-700">Tech/Internal</button>
+                  </div>
+            </div>
+
+            <div id="competitor-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <!-- Cards injected via JS -->
+            </div>
+        </div>
+
+        <!-- VIEW 4: STRATEGY & HIDDEN GEMS -->
+        <div id="view-strategy" class="hidden space-y-8 animate-fade-in">
+            
+            <!-- Hidden Gems Section -->
+            <section>
+                <div class="mb-6">
+                    <h2 class="text-2xl font-bold text-gray-900">💎 The "Hidden Gems"</h2>
+                    <p class="text-gray-600">Low saturation markets with high potential for German sourcing.</p>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <!-- Gem 1 -->
+                    <div class="bg-gradient-to-br from-white to-gray-50 rounded-xl shadow-sm border border-gray-200 p-6 relative overflow-hidden group hover:shadow-md transition-shadow">
+                        <div class="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity">
+                            <span class="text-6xl">🇧🇬</span>
+                        </div>
+                        <h3 class="text-xl font-bold text-gray-900">Sofia, Bulgaria</h3>
+                        <div class="mt-2 flex items-center space-x-2">
+                             <span class="px-2 py-1 bg-green-100 text-green-800 text-xs rounded-full">Low Cost</span>
+                             <span class="px-2 py-1 bg-blue-100 text-blue-800 text-xs rounded-full">EU Member</span>
+                        </div>
+                        <p class="mt-4 text-sm text-gray-600">
+                            Historically strong German education system (Gymnasiums). Lower cost of living than Romania.
+                            Ideal for: <strong>Standard Customer Care</strong>.
+                        </p>
+                    </div>
+
+                    <!-- Gem 2 -->
+                    <div class="bg-gradient-to-br from-white to-gray-50 rounded-xl shadow-sm border border-gray-200 p-6 relative overflow-hidden group hover:shadow-md transition-shadow">
+                        <div class="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity">
+                            <span class="text-6xl">🇪🇸</span>
+                        </div>
+                        <h3 class="text-xl font-bold text-gray-900">Malaga/Valencia, Spain</h3>
+                        <div class="mt-2 flex items-center space-x-2">
+                             <span class="px-2 py-1 bg-amber-100 text-amber-800 text-xs rounded-full">High Retention</span>
+                             <span class="px-2 py-1 bg-purple-100 text-purple-800 text-xs rounded-full">Expat Magnet</span>
+                        </div>
+                        <p class="mt-4 text-sm text-gray-600">
+                            Alternatives to Barcelona. Massive influx of German digital nomads and remote workers.
+                            Ideal for: <strong>Sales & Retention Roles</strong> (Lifestyle appeal).
+                        </p>
+                    </div>
+
+                    <!-- Gem 3 -->
+                    <div class="bg-gradient-to-br from-white to-gray-50 rounded-xl shadow-sm border border-gray-200 p-6 relative overflow-hidden group hover:shadow-md transition-shadow">
+                        <div class="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity">
+                            <span class="text-6xl">🇭🇺</span>
+                        </div>
+                        <h3 class="text-xl font-bold text-gray-900">Budapest, Hungary</h3>
+                        <div class="mt-2 flex items-center space-x-2">
+                             <span class="px-2 py-1 bg-gray-100 text-gray-800 text-xs rounded-full">Mature Market</span>
+                             <span class="px-2 py-1 bg-red-100 text-red-800 text-xs rounded-full">Strategic Position</span>
+                        </div>
+                        <p class="mt-4 text-sm text-gray-600">
+                            Deep historical cultural ties. Very high proficiency (C1/C2) native supply.
+                            Ideal for: <strong>Complex Technical Support</strong>.
+                        </p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- AI & Skill Shift -->
+            <section class="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
+                <div class="grid grid-cols-1 md:grid-cols-2">
+                    <div class="p-8 bg-gray-900 text-white flex flex-col justify-center">
+                        <h3 class="text-2xl font-bold mb-4">The AI Shift: 2026</h3>
+                        <p class="text-gray-300 mb-6">
+                            Generative AI is automating L1/L2 tickets. The "German Speaker" profile is obsolete. 
+                            The new requirement is the "Problem Solver."
+                        </p>
+                        <div class="space-y-4">
+                            <div class="flex items-center">
+                                <div class="w-12 h-12 rounded-full bg-gray-800 flex items-center justify-center mr-4">📉</div>
+                                <div>
+                                    <h4 class="font-bold text-sm">Declining Demand</h4>
+                                    <p class="text-xs text-gray-400">Pure Translation / Script Reading</p>
+                                </div>
+                            </div>
+                            <div class="flex items-center">
+                                <div class="w-12 h-12 rounded-full bg-teal-900 flex items-center justify-center mr-4 text-teal-300">📈</div>
+                                <div>
+                                    <h4 class="font-bold text-sm text-teal-300">Rising Demand</h4>
+                                    <p class="text-xs text-gray-400">Empathy + Technical Troubleshooting + Data Literacy</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="p-8">
+                        <h3 class="text-lg font-bold text-gray-900 mb-4">Strategic Recommendations</h3>
+                        <ul class="space-y-4">
+                            <li class="flex items-start">
+                                <span class="flex-shrink-0 h-6 w-6 flex items-center justify-center rounded-full bg-amber-100 text-amber-600 font-bold text-xs mt-0.5">1</span>
+                                <span class="ml-3 text-sm text-gray-600"><strong>Target "Second Cities":</strong> Move out of capitals (e.g., choose Porto over Lisbon, Cluj over Bucharest) to avoid wage wars.</span>
+                            </li>
+                            <li class="flex items-start">
+                                <span class="flex-shrink-0 h-6 w-6 flex items-center justify-center rounded-full bg-amber-100 text-amber-600 font-bold text-xs mt-0.5">2</span>
+                                <span class="ml-3 text-sm text-gray-600"><strong>The "Expat Package":</strong> For Portugal/Spain/Greece, stop selling the salary. Sell the lifestyle. Offer remote-first to attract Germans wanting to leave the grey weather.</span>
+                            </li>
+                            <li class="flex items-start">
+                                <span class="flex-shrink-0 h-6 w-6 flex items-center justify-center rounded-full bg-amber-100 text-amber-600 font-bold text-xs mt-0.5">3</span>
+                                <span class="ml-3 text-sm text-gray-600"><strong>Upskill for AI:</strong> Don't just test for German C1. Test for "Prompt Engineering" in German. Can they use AI tools to answer faster?</span>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-white border-t border-gray-200 mt-auto">
+        <div class="max-w-7xl mx-auto px-4 py-6 sm:px-6 lg:px-8">
+            <p class="text-center text-xs text-gray-400">
+                Generated by Senior Talent Intelligence Specialist AI. Data reflects projected 2026 trends based on 2024-2025 analysis.
+            </p>
+        </div>
+    </footer>
+
+    <!-- JavaScript Logic -->
+    <script>
+        // --- DATA STORAGE ---
+        
+        // 1. Hub Data (For Heatmap & Details)
+        const hubData = [
+            {
+                id: 'pl',
+                country: 'Poland',
+                flag: '🇵🇱',
+                cities: 'Warsaw, Krakow, Wroclaw',
+                talentSupply: 'High',
+                cost: 'Moderate',
+                competition: 'Very High',
+                risk: 'Medium', // For color coding
+                riskText: 'Wage Inflation',
+                salaryJunior: '€24,500',
+                pop: '~280,000',
+                nativeSplit: [20, 80], // Native, Non-Native
+                industries: ['BPO', 'Banking', 'Tech'],
+                insight: 'The mature giant. Massive talent pool but salaries are rising 10% YoY. Best for scaling large teams where process stability matters more than lowest cost.'
+            },
+            {
+                id: 'pt',
+                country: 'Portugal',
+                flag: '🇵🇹',
+                cities: 'Lisbon, Porto',
+                talentSupply: 'High',
+                cost: 'Moderate',
+                competition: 'High',
+                risk: 'Medium',
+                riskText: 'Housing Crisis',
+                salaryJunior: '€22,000',
+                pop: '~120,000',
+                nativeSplit: [60, 40], // High native expat population
+                industries: ['Tech Support', 'Shared Services', 'Tourism'],
+                insight: 'The expat darling. High native German volume due to lifestyle migration. Risk: Lisbon housing costs are pushing wage demands up.'
+            },
+            {
+                id: 'gr',
+                country: 'Greece',
+                flag: '🇬🇷',
+                cities: 'Athens, Thessaloniki',
+                talentSupply: 'Medium',
+                cost: 'Low',
+                competition: 'Medium',
+                risk: 'Low',
+                riskText: 'Emerging',
+                salaryJunior: '€19,500',
+                pop: '~65,000',
+                nativeSplit: [35, 65],
+                industries: ['BPO', 'Telco', 'Travel'],
+                insight: 'The efficiency play. 20-30% cheaper than Portugal. Strong heritage speaker population (Germans returning to Greece).'
+            },
+            {
+                id: 'cz',
+                country: 'Czech Republic',
+                flag: '🇨🇿',
+                cities: 'Prague, Brno',
+                talentSupply: 'Medium',
+                cost: 'High',
+                competition: 'Very High',
+                risk: 'High',
+                riskText: 'Zero Unemployment',
+                salaryJunior: '€27,000',
+                pop: '~90,000',
+                nativeSplit: [15, 85],
+                industries: ['Cybersecurity', 'Logistics', 'Finance'],
+                insight: 'Premium Nearshore. Costs are nearing East Germany. Talent is highly educated/technical. Only viable for high-value specialized support.'
+            },
+            {
+                id: 'ro',
+                country: 'Romania',
+                flag: '🇷🇴',
+                cities: 'Bucharest, Cluj-Napoca',
+                talentSupply: 'Medium',
+                cost: 'Low',
+                competition: 'Medium',
+                risk: 'Low',
+                riskText: 'Stable',
+                salaryJunior: '€20,000',
+                pop: '~75,000',
+                nativeSplit: [10, 90],
+                industries: ['IT Support', 'Gaming', 'Automotive'],
+                insight: 'The technical choice. Excellent for "German + Technical Skill" profiles. Large historical German-speaking minority populations.'
+            }
+        ];
+
+        // 2. Competitor Data
+        const competitors = [
+            { name: 'Teleperformance', type: 'BPO', locations: 'GR, PT, RO', trend: 'Aggressive consolidation. Focus on "TP Cloud" (remote).', perk: 'Global mobility program' },
+            { name: 'Concentrix + Webhelp', type: 'BPO', locations: 'PL, PT, CZ', trend: 'Massive scale in Portugal. Hiring heavily for "Game Support".', perk: 'Lifestyle brand partnerships' },
+            { name: 'Lufthansa InTouch', type: 'Tech', locations: 'CZ, TR', trend: 'Specialized aviation support. High retention.', perk: 'Flight benefits' },
+            { name: 'Amazon', type: 'Tech', locations: 'PL, CZ, ES', trend: 'Internalizing support. Highest payers in the region.', perk: 'RSUs / Stock options' },
+            { name: 'TTEC', type: 'BPO', locations: 'GR, PL', trend: 'Growing Athens hub rapidly.', perk: 'Signing bonuses (€2k+)' },
+            { name: 'Accenture', type: 'Tech', locations: 'PL, RO', trend: 'Focus on B2B complex support/content moderation.', perk: 'Career path to consultancy' }
+        ];
+
+        // 3. Salary Data (Annual Gross EUR)
+        const salaryData = {
+            junior: { labels: ['Germany (Avg)', 'Czechia', 'Poland', 'Portugal', 'Romania', 'Greece'], data: [38000, 27000, 24500, 22000, 20000, 19500] },
+            mid: { labels: ['Germany (Avg)', 'Czechia', 'Poland', 'Portugal', 'Romania', 'Greece'], data: [48000, 35000, 32000, 29500, 27000, 25000] },
+            senior: { labels: ['Germany (Avg)', 'Czechia', 'Poland', 'Portugal', 'Romania', 'Greece'], data: [65000, 48000, 44000, 40000, 38000, 34000] }
+        };
+
+        // --- STATE MANAGEMENT ---
+        let currentTab = 'dashboard';
+        let detailChartInstance = null;
+        let salaryChartInstance = null;
+
+        // --- INITIALIZATION ---
+        document.addEventListener('DOMContentLoaded', () => {
+            renderHeatmap();
+            renderCompetitors('all');
+            initSalaryChart(); // Initialize chart even if hidden, or wait until tab switch
+            
+            // Select first row by default
+            selectHub(hubData[0]);
+        });
+
+        // --- NAVIGATION ---
+        function switchTab(tabId) {
+            // Update UI State
+            ['dashboard', 'compensation', 'competitors', 'strategy'].forEach(id => {
+                document.getElementById(`view-${id}`).classList.add('hidden');
+                document.getElementById(`tab-${id}`).classList.remove('tab-active');
+                document.getElementById(`tab-${id}`).classList.add('tab-inactive');
+            });
+
+            document.getElementById(`view-${tabId}`).classList.remove('hidden');
+            document.getElementById(`tab-${tabId}`).classList.add('tab-active');
+            document.getElementById(`tab-${tabId}`).classList.remove('tab-inactive');
+            
+            currentTab = tabId;
+
+            // Trigger Chart Updates/Resizes if needed
+            if(tabId === 'compensation') {
+                setTimeout(() => {
+                    updateSalaryChart(); 
+                }, 100);
+            }
+        }
+
+        function toggleMobileMenu() {
+            const menu = document.getElementById('mobile-menu');
+            menu.classList.toggle('hidden');
+        }
+
+        // --- RENDERERS ---
+
+        function renderHeatmap() {
+            const tbody = document.getElementById('heatmap-body');
+            tbody.innerHTML = '';
+
+            hubData.forEach(hub => {
+                // Color coding for cells
+                const supplyColor = hub.talentSupply === 'High' ? 'text-green-600' : 'text-yellow-600';
+                const costColor = hub.cost === 'Low' ? 'text-green-600' : (hub.cost === 'Moderate' ? 'text-yellow-600' : 'text-red-600');
+                const compColor = hub.competition === 'Low' ? 'text-green-600' : (hub.competition === 'Medium' ? 'text-yellow-600' : 'text-red-600');
+                
+                const tr = document.createElement('tr');
+                tr.className = 'heatmap-row transition-colors duration-150';
+                tr.onclick = () => selectHub(hub);
+                
+                tr.innerHTML = `
+                    <td class="px-6 py-4 whitespace-nowrap">
+                        <div class="flex items-center">
+                            <span class="text-xl mr-3">${hub.flag}</span>
+                            <div>
+                                <div class="text-sm font-medium text-gray-900">${hub.country}</div>
+                                <div class="text-xs text-gray-500">${hub.cities}</div>
+                            </div>
+                        </div>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap">
+                        <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-gray-100 ${supplyColor}">
+                            ${hub.talentSupply}
+                        </span>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap">
+                         <span class="text-sm text-gray-700 font-medium ${costColor}">${hub.cost}</span>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                        <div class="w-full bg-gray-200 rounded-full h-2.5 w-24">
+                            <div class="bg-gray-600 h-2.5 rounded-full" style="width: ${hub.competition === 'Very High' ? '95%' : (hub.competition === 'High' ? '75%' : '45%')}"></div>
+                        </div>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap text-center">
+                         <span class="text-xs font-bold ${hub.risk === 'Low' ? 'text-green-600' : (hub.risk === 'Medium' ? 'text-amber-600' : 'text-red-600')}">
+                            ${hub.riskText}
+                        </span>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function selectHub(hub) {
+            // Switch from default view to content view
+            document.getElementById('detail-default').classList.add('hidden');
+            document.getElementById('detail-content').classList.remove('hidden');
+
+            // Populate Text
+            document.getElementById('detail-title').innerText = hub.country;
+            document.getElementById('detail-subtitle').innerText = hub.cities;
+            document.getElementById('detail-flag').innerText = hub.flag;
+            document.getElementById('detail-pop').innerText = hub.pop;
+            document.getElementById('detail-salary').innerText = hub.salaryJunior;
+            document.getElementById('detail-insight').innerText = hub.insight;
+
+            // Populate Industries Tags
+            const industryContainer = document.getElementById('detail-industries');
+            industryContainer.innerHTML = '';
+            hub.industries.forEach(ind => {
+                const span = document.createElement('span');
+                span.className = 'px-2 py-1 bg-gray-100 text-gray-600 text-xs rounded border border-gray-200';
+                span.innerText = ind;
+                industryContainer.appendChild(span);
+            });
+
+            // Update Chart
+            updateDetailChart(hub);
+        }
+
+        function renderCompetitors(filter) {
+            const grid = document.getElementById('competitor-grid');
+            grid.innerHTML = '';
+            
+            const filtered = filter === 'all' ? competitors : competitors.filter(c => 
+                (filter === 'tech' && c.type === 'Tech') || (filter === 'bpo' && c.type === 'BPO')
+            );
+
+            filtered.forEach(comp => {
+                const card = document.createElement('div');
+                card.className = 'bg-white rounded-lg shadow-sm p-6 border border-gray-100 hover:shadow-md transition-shadow';
+                card.innerHTML = `
+                    <div class="flex justify-between items-start mb-4">
+                        <h3 class="text-lg font-bold text-gray-900">${comp.name}</h3>
+                        <span class="px-2 py-1 text-xs font-semibold rounded ${comp.type === 'Tech' ? 'bg-purple-100 text-purple-800' : 'bg-blue-100 text-blue-800'}">${comp.type}</span>
+                    </div>
+                    <div class="space-y-3">
+                        <div>
+                            <p class="text-xs text-gray-400 uppercase">Hub Presence</p>
+                            <p class="text-sm font-medium text-gray-700">${comp.locations}</p>
+                        </div>
+                        <div>
+                            <p class="text-xs text-gray-400 uppercase">Hiring Trend</p>
+                            <p class="text-sm text-gray-600">${comp.trend}</p>
+                        </div>
+                        <div class="pt-3 border-t border-gray-50">
+                            <p class="text-xs text-gray-400 uppercase">Key Perk Strategy</p>
+                            <p class="text-sm font-semibold text-amber-600">★ ${comp.perk}</p>
+                        </div>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        function filterCompetitors(type) {
+            renderCompetitors(type);
+        }
+
+        // --- CHARTS LOGIC ---
+
+        function updateDetailChart(hub) {
+            const ctx = document.getElementById('detailChart').getContext('2d');
+            
+            if (detailChartInstance) {
+                detailChartInstance.destroy();
+            }
+
+            detailChartInstance = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Native / Expat', 'Non-Native (B2/C1)'],
+                    datasets: [{
+                        data: hub.nativeSplit,
+                        backgroundColor: ['#D97706', '#E5E7EB'], // Amber 600, Gray 200
+                        borderWidth: 0,
+                        hoverOffset: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'right', labels: { boxWidth: 10, font: { size: 10 } } },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return context.label + ': ' + context.raw + '%';
+                                }
+                            }
+                        }
+                    },
+                    cutout: '65%'
+                }
+            });
+        }
+
+        function initSalaryChart() {
+            // Initial render placeholder, will be updated by updateSalaryChart
+            const ctx = document.getElementById('salaryChart').getContext('2d');
+            salaryChartInstance = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: 'Annual Gross Salary (EUR)',
+                        data: [],
+                        backgroundColor: '#14B8A6', // Teal 500
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            grid: { color: '#f3f4f6' }
+                        },
+                        x: {
+                            grid: { display: false }
+                        }
+                    },
+                    plugins: {
+                        legend: { display: false }
+                    }
+                }
+            });
+        }
+
+        function updateSalaryChart() {
+            const role = document.getElementById('salary-role-select').value;
+            const data = salaryData[role];
+            
+            // Update Title
+            const roleTitles = { 'junior': 'Junior Support (0-2 yrs)', 'mid': 'Mid/Team Lead (3-5 yrs)', 'senior': 'Ops Manager / Specialist' };
+            document.getElementById('salary-chart-title').innerText = `${roleTitles[role]}: Salary Comparison (Gross EUR/Year)`;
+
+            if (salaryChartInstance) {
+                salaryChartInstance.data.labels = data.labels;
+                salaryChartInstance.data.datasets[0].data = data.data;
+                
+                // Dynamic colors: Highlight Germany (first) vs others
+                const colors = data.labels.map((label, index) => index === 0 ? '#6B7280' : '#14B8A6'); // Germany Gray, Others Teal
+                salaryChartInstance.data.datasets[0].backgroundColor = colors;
+                
+                salaryChartInstance.update();
+            }
+        }
+
+    </script>
+</body>
+</html>
